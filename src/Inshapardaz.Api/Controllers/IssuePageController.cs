@@ -220,10 +220,10 @@ public class IssuePageController(
         int volumeNumber,
         int issueNumber,
         int sequenceNumber,
-        [FromBody] string apiKey,
+        [FromBody] OcrRequest ocrRequest,
         CancellationToken token = default(CancellationToken))
     {
-        var request = new IssuePageOcrRequest(libraryId, periodicalId, volumeNumber, issueNumber, sequenceNumber, apiKey);
+        var request = new IssuePageOcrRequest(libraryId, periodicalId, volumeNumber, issueNumber, sequenceNumber, ocrRequest.Key, ocrRequest.CleanUp, ocrRequest.Language);
         await commandProcessor.SendAsync(request, cancellationToken: token);
 
         return Ok();

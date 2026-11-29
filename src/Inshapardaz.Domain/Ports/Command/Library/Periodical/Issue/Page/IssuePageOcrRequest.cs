@@ -14,7 +14,9 @@ public class IssuePageOcrRequest(
     int volumeNumber,
     int issueNumber,
     int sequenceNumber,
-    string apiKey)
+    string apiKey,
+    bool cleanUp = false,
+    string language = null)
     : LibraryBaseCommand(libraryId)
 {
     public int PeriodicalId { get; } = periodicalId;
@@ -22,6 +24,8 @@ public class IssuePageOcrRequest(
     public int IssueNumber { get; } = issueNumber;
     public int SequenceNumber { get; } = sequenceNumber;
     public string ApiKey { get; } = apiKey;
+    public bool CleanUp { get; } = cleanUp;
+    public string Language { get; } = language;
 }
 
 public class IssuePageOcrRequestHandler(
@@ -29,6 +33,7 @@ public class IssuePageOcrRequestHandler(
     IQueryProcessor queryProcessor,
     IAmACommandProcessor commandProcessor,
     IProvideOcr ocr,
+    ITextCleanupService textCleanupService,
     IUserHelper userHelper)
     : RequestHandlerAsync<IssuePageOcrRequest>
 {
@@ -42,7 +47,8 @@ public class IssuePageOcrRequestHandler(
 
             if (image != null)
             {
-                issuePage.Text = await ocr.PerformOcr(image.Contents, command.ApiKey, cancellationToken);
+                var text = await ocr.PerformOcr(image.Contents, command.ApiKey, cancellationToken);
+                issuePage.Text = command.CleanUp && text != null ? textCleanupService.Clean(text, command.Language) : text;
 
                 var cmd = new UpdateIssuePageRequest(command.LibraryId, issuePage);
                 await commandProcessor.SendAsync(cmd, cancellationToken: cancellationToken);

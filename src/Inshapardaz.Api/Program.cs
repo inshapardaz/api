@@ -15,6 +15,7 @@ using Inshapardaz.Domain.Adapters;
 using Inshapardaz.Domain.Adapters.Configuration;
 using Inshapardaz.Domain.Adapters.Repositories;
 using Inshapardaz.Domain.Adapters.Repositories.Library;
+using Inshapardaz.Domain.Helpers.TextCleanup;
 using Inshapardaz.Domain.Models;
 using Inshapardaz.Domain.Ports.Query;
 using Inshapardaz.Domain.Ports.Query.Library;
@@ -263,6 +264,8 @@ builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>()
 .AddTransient<IConvertPdf, PdfConverter>()
 .AddTransient<IOpenZip, ZipReader>()
 .AddTransient<IProvideOcr, GoogleOcr>()
+.AddTransient<ITextCleanupService, TextCleanupService>()
+.AddTransient<ILanguageTextCleaner, UrduTextCleaner>()
 .AddScoped<LibraryConfiguration>()
 .AddTransient<IWriteWordDocument, WordDocumentWriter>()
 .AddScoped(typeof(AuthorizeAdminDecorator<,>))

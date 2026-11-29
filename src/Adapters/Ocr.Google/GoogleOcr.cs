@@ -1,4 +1,5 @@
-﻿using Google.Cloud.Vision.V1;
+﻿using System.Text;
+using Google.Cloud.Vision.V1;
 using Inshapardaz.Domain.Adapters;
 
 namespace Inshapardaz.Adapter.Ocr.Google;
@@ -15,7 +16,56 @@ public class GoogleOcr : IProvideOcr
             return null;
         }
 
-        return response.Text;
+        return BuildText(response);
+    }
+
+    // Reconstructs text from Vision's structured annotation instead of the
+    // flattened response.Text, using Google's own detected breaks so
+    // paragraph/line boundaries from the source image are preserved.
+    public static string BuildText(TextAnnotation annotation)
+    {
+        var builder = new StringBuilder();
+
+        foreach (var page in annotation.Pages)
+        {
+            foreach (var block in page.Blocks)
+            {
+                foreach (var paragraph in block.Paragraphs)
+                {
+                    foreach (var word in paragraph.Words)
+                    {
+                        foreach (var symbol in word.Symbols)
+                        {
+                            builder.Append(symbol.Text);
+
+                            var detectedBreak = symbol.Property?.DetectedBreak;
+                            if (detectedBreak != null)
+                            {
+                                switch (detectedBreak.Type)
+                                {
+                                    case TextAnnotation.Types.DetectedBreak.Types.BreakType.Space:
+                                    case TextAnnotation.Types.DetectedBreak.Types.BreakType.SureSpace:
+                                    case TextAnnotation.Types.DetectedBreak.Types.BreakType.EolSureSpace:
+                                        builder.Append(' ');
+                                        break;
+                                    case TextAnnotation.Types.DetectedBreak.Types.BreakType.Hyphen:
+                                        // Word is split across a line wrap; drop the hyphen so
+                                        // the word reads as a single, unbroken word in the output.
+                                        break;
+                                    case TextAnnotation.Types.DetectedBreak.Types.BreakType.LineBreak:
+                                        builder.Append('\n');
+                                        break;
+                                }
+                            }
+                        }
+                    }
+
+                    builder.Append("\n\n");
+                }
+            }
+        }
+
+        return builder.ToString().Trim();
     }
 
     private ImageAnnotatorClient CreateClient(string apiKey)

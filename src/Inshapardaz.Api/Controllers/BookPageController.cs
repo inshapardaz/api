@@ -184,7 +184,7 @@ public class BookPageController(
     [HttpPost("libraries/{libraryId}/books/{bookId}/pages/{sequenceNumber}/ocr", Name = nameof(BookPageController.OcrPage))]
     public async Task<IActionResult> OcrPage(int libraryId, int bookId, int sequenceNumber, [FromBody] OcrRequest ocrRequest, CancellationToken token = default(CancellationToken))
     {
-        var request = new BookPageOcrRequest(libraryId, bookId, sequenceNumber, ocrRequest.Key);
+        var request = new BookPageOcrRequest(libraryId, bookId, sequenceNumber, ocrRequest.Key, ocrRequest.CleanUp, ocrRequest.Language);
         await commandProcessor.SendAsync(request, cancellationToken: token);
 
         return Ok();

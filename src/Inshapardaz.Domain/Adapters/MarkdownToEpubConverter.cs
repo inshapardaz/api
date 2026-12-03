@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using Inshapardaz.Domain.Helpers;
 using Inshapardaz.Domain.Models;
 using Inshapardaz.Domain.Models.Library;
@@ -10,7 +11,9 @@ namespace Inshapardaz.Domain.Adapters;
 public class MarkdownToEpubConverter
 {
     public record Chapter(string Title, string MarkdownContent);
-    
+
+    private static readonly Regex PageBreakMarkerRegex = new Regex("::pagebreak", RegexOptions.Compiled);
+
     public byte[] CreateEpub(
         BookModel book,
         List<Chapter> chapters,
@@ -28,18 +31,19 @@ public class MarkdownToEpubConverter
         var manifest = new StringBuilder();
         var spine = new StringBuilder();
         var navItems = new StringBuilder();
+        var pageList = new List<(int Number, string Href)>();
 
         WriteMimeType(epubFolder);
 
         WriteContainerXml(metaInfDir);
-        
-        WriteCss(direction, oebpsDir, manifest);
-        
-        var coverItem = WriteCoverImage(coverImage, oebpsDir, manifest, spine);
-        
-        WriteChapters(chapters, book.Language, direction, oebpsDir, manifest, spine, navItems);
 
-        WriteNavigation(chapters, oebpsDir, manifest, spine);
+        WriteCss(direction, oebpsDir, manifest);
+
+        var coverItem = WriteCoverImage(coverImage, oebpsDir, manifest, spine);
+
+        WriteChapters(chapters, book.Language, direction, oebpsDir, manifest, spine, navItems, pageList);
+
+        WriteNavigation(chapters, oebpsDir, manifest, spine, pageList);
 
         WriteLegacyNavigation(book, chapters, oebpsDir, manifest, spine);
 
@@ -136,17 +140,31 @@ body {{
     }
     
     private static void WriteChapters(List<Chapter> chapters, string language, string direction, string oebpsDir,
-      StringBuilder manifest, StringBuilder spine, StringBuilder navItems)
+      StringBuilder manifest, StringBuilder spine, StringBuilder navItems, List<(int Number, string Href)> pageList)
     {
       var pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+      int pageNumber = 0;
       for (int i = 0; i < chapters.Count; i++)
       {
         var chapter = chapters[i];
-        string html = Markdown.ToHtml(chapter.MarkdownContent, pipeline);
+        string fileName = $"chapter{i + 1}.xhtml";
+
+        // Replace likhari's `::pagebreak` marker with an EPUB3-standard page break: an empty,
+        // invisible <div> that doesn't interrupt reading flow but is still countable via the
+        // page-list nav (see WriteNavigation) - https://www.w3.org/publishing/epub3/epub-packages.html#sec-nav-pagelist
+        string markdownContent = PageBreakMarkerRegex.Replace(chapter.MarkdownContent, _ =>
+        {
+          pageNumber++;
+          var anchorId = $"page{pageNumber}";
+          pageList.Add((pageNumber, $"{fileName}#{anchorId}"));
+          return $"<div epub:type='pagebreak' id='{anchorId}' role='doc-pagebreak' aria-label='{pageNumber}' title='{pageNumber}'></div>";
+        });
+
+        string html = Markdown.ToHtml(markdownContent, pipeline);
 
         string xhtml = $@"<?xml version='1.0' encoding='utf-8'?>
             <!DOCTYPE html>
-            <html xmlns='http://www.w3.org/1999/xhtml' xml:lang='{language}' dir='{direction}'>
+            <html xmlns='http://www.w3.org/1999/xhtml' xmlns:epub='http://www.idpf.org/2007/ops' xml:lang='{language}' dir='{direction}'>
               <head>
                 <title>{chapter.Title}</title>
                 <link rel='stylesheet' type='text/css' href='styles.css'/>
@@ -156,7 +174,6 @@ body {{
               </body>
             </html>";
 
-        string fileName = $"chapter{i + 1}.xhtml";
         File.WriteAllText(Path.Combine(oebpsDir, fileName), xhtml, Encoding.UTF8);
 
         manifest.AppendLine($"    <item id='chap{i + 1}' href='{fileName}' media-type='application/xhtml+xml'/>");
@@ -166,12 +183,12 @@ body {{
     }
 
     private static void WriteNavigation(List<Chapter> chapters, string oebpsDir, StringBuilder manifest,
-      StringBuilder spine)
+      StringBuilder spine, List<(int Number, string Href)> pageList)
     {
       StringBuilder toc = new StringBuilder();
       toc.AppendLine(@"<?xml version=""1.0"" encoding=""utf-8""?>
           <!DOCTYPE html>
-          <html xmlns=""http://www.w3.org/1999/xhtml"" 
+          <html xmlns=""http://www.w3.org/1999/xhtml""
                 xmlns:epub=""http://www.idpf.org/2007/ops""
                 xml:lang=""ur"" dir=""rtl"">
           <head><title>TOC</title></head>
@@ -185,7 +202,23 @@ body {{
         toc.AppendLine($"<li><a href=\"chapter{i + 1}.xhtml\">{chapters[i].Title}</a></li>");
       }
 
-      toc.AppendLine("</ol></nav></body></html>");
+      toc.AppendLine("</ol></nav>");
+
+      if (pageList.Count > 0)
+      {
+        // Page-list nav: lets reading systems show/jump to the countable page numbers
+        // produced by `::pagebreak` markers without those markers being visible in the chapters
+        // themselves. Marked hidden since it's a navigation aid, not reading content.
+        toc.AppendLine(@"<nav epub:type=""page-list"" id=""page-list"" hidden=""hidden"">
+          <ol>");
+        foreach (var page in pageList)
+        {
+          toc.AppendLine($"<li><a href=\"{page.Href}\">{page.Number}</a></li>");
+        }
+        toc.AppendLine("</ol></nav>");
+      }
+
+      toc.AppendLine("</body></html>");
       File.WriteAllText(Path.Combine(oebpsDir, "nav.xhtml"), toc.ToString(), Encoding.UTF8);
 
       manifest.AppendLine("    <item id='nav' href='nav.xhtml' media-type='application/xhtml+xml' properties='nav' />");

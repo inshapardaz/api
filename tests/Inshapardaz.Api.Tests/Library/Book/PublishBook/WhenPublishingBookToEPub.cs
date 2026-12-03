@@ -1,4 +1,5 @@
-﻿using FluentAssertions;
+﻿using System.IO.Compression;
+using FluentAssertions;
 using Inshapardaz.Api.Tests.Framework.Asserts;
 using Inshapardaz.Api.Tests.Framework.DataHelpers;
 using Inshapardaz.Api.Tests.Framework.Dto;
@@ -86,6 +87,48 @@ namespace Inshapardaz.Api.Tests.Library.Book.PublishBook
 
             var content = fileStorage.GetFile(file.FilePath, CancellationToken.None).Result;
             content.Should().NotBeNullOrEmpty();
+        }
+
+        [Test]
+        public void ShouldRenderPageBreaksAsEpubStandardInvisibleMarkersNotLiteralText()
+        {
+            var bookRepository = Services.GetService<IBookTestRepository>();
+            var fileRepository = Services.GetService<IFileTestRepository>();
+            var fileStorage = Services.GetService<FakeFileStorage>();
+
+            var bookContent = bookRepository.GetBookContents(_book.Id)
+                .SingleOrDefault(x => x.MimeType == MimeTypes.Epub);
+            var file = fileRepository.GetFileById(bookContent.FileId);
+            var epubBytes = fileStorage.GetFile(file.FilePath, CancellationToken.None).Result;
+
+            using var zipStream = new MemoryStream(epubBytes);
+            using var archive = new ZipArchive(zipStream, ZipArchiveMode.Read);
+
+            var chapterEntries = archive.Entries.Where(e => e.FullName.EndsWith(".xhtml") && e.FullName.Contains("chapter")).ToList();
+            chapterEntries.Should().NotBeEmpty();
+
+            var anyPageBreakMarkupFound = false;
+            foreach (var entry in chapterEntries)
+            {
+                using var reader = new StreamReader(entry.Open());
+                var xhtml = reader.ReadToEnd();
+
+                // The literal `::pagebreak` marker must never leak into the rendered EPUB.
+                xhtml.Should().NotContain("::pagebreak");
+
+                if (xhtml.Contains("epub:type='pagebreak'"))
+                {
+                    anyPageBreakMarkupFound = true;
+                    xhtml.Should().Contain("role='doc-pagebreak'");
+                }
+            }
+
+            anyPageBreakMarkupFound.Should().BeTrue("the book has multiple pages per chapter, so at least one chapter should contain a pagebreak marker");
+
+            var navEntry = archive.Entries.Single(e => e.FullName.EndsWith("nav.xhtml"));
+            using var navReader = new StreamReader(navEntry.Open());
+            var navXhtml = navReader.ReadToEnd();
+            navXhtml.Should().Contain("epub:type=\"page-list\"");
         }
     }
 }

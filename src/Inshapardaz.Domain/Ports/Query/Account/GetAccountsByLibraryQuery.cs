@@ -5,10 +5,8 @@ using Paramore.Darker;
 
 namespace Inshapardaz.Domain.Ports.Query.Account;
 
-public class GetAccountsByLibraryQuery(int libraryId, int pageNumber, int pageSize) : IQuery<Page<AccountModel>>
+public class GetAccountsByLibraryQuery(int libraryId, int pageNumber, int pageSize) : LibraryBaseQuery<Page<AccountModel>>(libraryId)
 {
-    public int LibraryId { get; set; } = libraryId;
-
     public int PageNumber { get; private set; } = pageNumber;
 
     public int PageSize { get; private set; } = pageSize;

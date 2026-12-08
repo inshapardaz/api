@@ -17,10 +17,14 @@ public class GetAccountByIdQueryHandler(
     IUserHelper userHelper)
     : QueryHandlerAsync<GetAccountByIdQuery, AccountModel>
 {
-    // [LibraryAuthorize(1, Role.Admin, Role.LibraryAdmin)]
     public override async Task<AccountModel> ExecuteAsync(GetAccountByIdQuery query, CancellationToken cancellationToken = new CancellationToken())
     {
-        if (query.UserId != userHelper.AccountId && !userHelper.IsAdmin)
+        var isSelf = query.UserId == userHelper.AccountId;
+        var canManage = query.LibraryId.HasValue
+            ? userHelper.IsAdmin || userHelper.IsLibraryAdmin(query.LibraryId.Value)
+            : userHelper.IsAdmin;
+
+        if (!isSelf && !canManage)
             throw new UnauthorizedException();
 
         if (query.LibraryId.HasValue)

@@ -34,7 +34,12 @@ public class UpdateUserCommandHandler(
     [Authorize(1)]
     public override async Task<UpdateUserCommand> HandleAsync(UpdateUserCommand command, CancellationToken cancellationToken = default)
     {
-        if (command.UserId != userHelper.AccountId)
+        var isSelf = command.UserId == userHelper.AccountId;
+        var canManage = command.LibraryId.HasValue
+            ? userHelper.IsAdmin || userHelper.IsLibraryAdmin(command.LibraryId.Value)
+            : userHelper.IsAdmin;
+
+        if (!isSelf && !canManage)
             throw new UnauthorizedException();
 
         var account = await accountRepository.GetAccountByEmail(command.Email, cancellationToken);

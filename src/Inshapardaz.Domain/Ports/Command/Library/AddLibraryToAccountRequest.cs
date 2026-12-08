@@ -4,9 +4,8 @@ using Paramore.Brighter;
 
 namespace Inshapardaz.Domain.Ports.Command.Library;
 
-public class AddLibraryToAccountRequest(int libraryId, int accountId, Role role) : RequestBase
+public class AddLibraryToAccountRequest(int libraryId, int accountId, Role role) : LibraryBaseCommand(libraryId)
 {
-    public int LibraryId { get; } = libraryId;
     public int AccountId { get; } = accountId;
     public Role Role { get; } = role;
 }

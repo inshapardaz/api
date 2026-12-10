@@ -15,8 +15,8 @@ public class AccountRepository(MySqlConnectionProvider connectionProvider) : IAc
                             WHERE Name LIKE @Query OR  Email LIKE @Query
                             ORDER BY Name
                             LIMIT @PageSize
-                            OFFSET @PageSize * (@PageNumber - 1)";
-            var command = new CommandDefinition(sql, new { Query = $"%{query}%", PageSize = pageSize, PageNumber = pageNumber },
+                            OFFSET @Offset";
+            var command = new CommandDefinition(sql, new { Query = $"%{query}%", PageSize = pageSize, Offset = pageSize * (pageNumber - 1) },
                                                 cancellationToken: cancellationToken);
 
             var series = await connection.QueryAsync<AccountModel>(command);
@@ -45,8 +45,8 @@ public class AccountRepository(MySqlConnectionProvider connectionProvider) : IAc
                             FROM Accounts
                             Order By Name
                             LIMIT @PageSize
-                            OFFSET @PageSize * (@PageNumber - 1)";
-            var command = new CommandDefinition(sql, new { PageSize = pageSize, PageNumber = pageNumber },
+                            OFFSET @Offset";
+            var command = new CommandDefinition(sql, new { PageSize = pageSize, Offset = pageSize * (pageNumber - 1) },
                                                 cancellationToken: cancellationToken);
 
             var series = await connection.QueryAsync<AccountModel>(command);
@@ -74,8 +74,8 @@ public class AccountRepository(MySqlConnectionProvider connectionProvider) : IAc
                             WHERE al.LibraryId = @LibraryId
                             Order By a.Name
                             LIMIT @PageSize
-                            OFFSET @PageSize * (@PageNumber - 1);";
-            var command = new CommandDefinition(sql, new { LibraryId = libraryId, PageSize = pageSize, PageNumber = pageNumber },
+                            OFFSET @Offset;";
+            var command = new CommandDefinition(sql, new { LibraryId = libraryId, PageSize = pageSize, Offset = pageSize * (pageNumber - 1) },
                                                 cancellationToken: cancellationToken);
 
             var series = await connection.QueryAsync<AccountModel>(command);
@@ -107,8 +107,8 @@ public class AccountRepository(MySqlConnectionProvider connectionProvider) : IAc
                             AND (a.Name LIKE @Query OR a.Email LIKE @Query)
                             ORDER BY a.Name
                             LIMIT @PageSize
-                            OFFSET @PageSize * (@PageNumber - 1)";
-            var command = new CommandDefinition(sql, new { LibraryId = libraryId, Query = $"%{query}%", PageSize = pageSize, PageNumber = pageNumber },
+                            OFFSET @Offset";
+            var command = new CommandDefinition(sql, new { LibraryId = libraryId, Query = $"%{query}%", PageSize = pageSize, Offset = pageSize * (pageNumber - 1) },
                                                 cancellationToken: cancellationToken);
 
             var series = await connection.QueryAsync<AccountModel>(command);

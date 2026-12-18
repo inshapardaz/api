@@ -49,7 +49,6 @@ public class UpdateIssueRequestHandler(IIssueRepository issueRepository) : Reque
             result.IssueDate = command.Issue.IssueDate;
             result.Status = command.Issue.Status;
             result.IsPublic = command.Issue.IsPublic;
-            result.ImageId = command.Issue.ImageId;
             result.Tags = command.Issue.Tags;
 
             await issueRepository.UpdateIssue(command.LibraryId, command.Issue.PeriodicalId, result, cancellationToken);

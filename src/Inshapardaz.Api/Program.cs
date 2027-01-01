@@ -19,7 +19,6 @@ using Inshapardaz.Domain.Helpers.TextCleanup;
 using Inshapardaz.Domain.Models;
 using Inshapardaz.Domain.Ports.Query;
 using Inshapardaz.Domain.Ports.Query.Library;
-using MailKit.Net.Smtp;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -230,7 +229,7 @@ builder.Services.AddTransient<DatabaseMigrationFactory>();
 builder.Services.AddHostedService<MigrationService>();
 
 //------------------------------------------------------------------
-builder.Services.AddTransient<ISmtpClient, SmtpClient>()
+builder.Services.AddTransient<ISmtpClient, SmtpClientAdapter>()
     .AddSingleton<ISendEmail, EmailSender>()
     .AddSingleton<IGetIPAddress, HttpIPAddressGetter>()
     .AddTransient<IGenerateToken, TokenGenerator>();
@@ -252,6 +251,7 @@ builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>()
 .AddTransient<IRenderLibrary, LibraryRenderer>()
 .AddTransient<IRenderLink, LinkRenderer>()
 .AddTransient<IRenderSeries, SeriesRenderer>()
+.AddTransient<IRenderBookTemplate, BookTemplateRenderer>()
 .AddTransient<IRenderPeriodical, PeriodicalRenderer>()
 .AddTransient<IRenderArticle, ArticleRenderer>()
 .AddTransient<IRenderIssue, IssueRenderer>()
@@ -286,6 +286,7 @@ builder.Services.AddSqlServer()
     .AddScoped<IBookRepository>(DatabaseFactory.GetBookRepository)
     .AddScoped<IChapterRepository>(DatabaseFactory.GetChapterRepository)
     .AddScoped<ISeriesRepository>(DatabaseFactory.GetSeriesRepository)
+    .AddScoped<IBookTemplateRepository>(DatabaseFactory.GetBookTemplateRepository)
     .AddScoped<IBookPageRepository>(DatabaseFactory.GetBookPageRepository)
     .AddScoped<IPeriodicalRepository>(DatabaseFactory.GetPeriodicalRepository)
     .AddScoped<IIssueRepository>(DatabaseFactory.GetIssueRepository)

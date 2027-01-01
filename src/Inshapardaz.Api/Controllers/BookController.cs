@@ -376,6 +376,7 @@ public class BookController(
             OutputType = publishBookRequest.OutputType,
             OnlyPublishFile = publishBookRequest.OnlyPublishFile,
             ConfirmOverwrite = publishBookRequest.ConfirmOverwrite,
+            TemplateId = publishBookRequest.TemplateId,
         };
         await commandProcessor.SendAsync(request, cancellationToken: token);
 

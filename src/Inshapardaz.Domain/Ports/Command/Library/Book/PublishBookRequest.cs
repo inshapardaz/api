@@ -7,6 +7,7 @@ using Inshapardaz.Domain.Models;
 using Inshapardaz.Domain.Models.Library;
 using Inshapardaz.Domain.Ports.Command.Library.Book.Chapter;
 using Paramore.Brighter;
+using System.Text;
 
 namespace Inshapardaz.Domain.Ports.Command.Library.Book;
 
@@ -16,6 +17,10 @@ public class PublishBookRequest(int libraryId, int bookId) : LibraryBaseCommand(
     public string Result { get; set; }
     public int BookId { get; } = bookId;
     public bool OnlyPublishFile { get; set; }
+
+    // Which uploaded Word template (see BookTemplateModel) to build the .docx from, instead
+    // of the bare default document. Ignored unless OutputType is MimeTypes.MsWord.
+    public int? TemplateId { get; set; }
 
     // When combining page text produces a chapter that already has different content,
     // the handler refuses to overwrite it (via ConflictException) unless the caller has
@@ -31,6 +36,7 @@ public class PublishBookRequestHandler(
     IBookRepository bookRepository,
     IChapterRepository chapterRepository,
     IBookPageRepository bookPageRepository,
+    IBookTemplateRepository bookTemplateRepository,
     IWriteWordDocument wordDocumentWriter,
     IFileStorage fileStorage,
     IFileRepository fileRepository,
@@ -139,60 +145,83 @@ public class PublishBookRequestHandler(
             }
         }
 
-        byte[] outputFile = null;
-        if (command.OutputType == MimeTypes.MsWord)
-        {
-            outputFile = wordDocumentWriter.ConvertMarkdownToWord(chapterTexts.Values);
-        }
-        else if (command.OutputType == MimeTypes.Epub)
-        {
-            var converter = new MarkdownToEpubConverter();
-            outputFile = converter.CreateEpub(
-                book, 
-                chapters.Select(x => 
-                    new MarkdownToEpubConverter.Chapter(
-                        x.Title,
-                        chapterTexts.TryGetValue(x.ChapterNumber, out var text) ? text : string.Empty
-                    )).ToList(), 
-                $"{book.Title.ToSafeFilename()}.epub",
-                bookImage
-            );
-        }
-        else
-        {
-            return await base.HandleAsync(command, cancellationToken);
-        }
+        var outputFile = await BuildOutputFile(command, book, chapters, chapterTexts, bookImage, command.OutputType, cancellationToken);
 
-        var bookContent = await bookRepository.GetBookContent(command.LibraryId, command.BookId, book.Language, command.OutputType, cancellationToken);
+        if (outputFile != null)
+        {
+            var bookContent = await bookRepository.GetBookContent(command.LibraryId, command.BookId, book.Language, command.OutputType, cancellationToken);
 
-        if (bookContent == null)
-        {
-            FileModel file = await SaveFileToStorage(book, outputFile, command.OutputType, cancellationToken);
-            await bookRepository.AddBookContent(command.BookId, file.Id, book.Language, cancellationToken);
-        }
-        else
-        {
-            await UpdateFileInStorage(book, bookContent.FileId, outputFile, cancellationToken);
+            if (bookContent == null)
+            {
+                FileModel file = await SaveFileToStorage(book, outputFile, command.OutputType, cancellationToken);
+                await bookRepository.AddBookContent(command.BookId, file.Id, book.Language, cancellationToken);
+            }
+            else
+            {
+                await UpdateFileInStorage(book, bookContent.FileId, outputFile, command.OutputType, cancellationToken);
+            }
         }
 
         return await base.HandleAsync(command, cancellationToken);
     }
 
+    private async Task<byte[]> BuildOutputFile(PublishBookRequest command, BookModel book, IEnumerable<ChapterModel> chapters,
+        Dictionary<int, string> chapterTexts, byte[] bookImage, string outputType, CancellationToken cancellationToken)
+    {
+        if (outputType == MimeTypes.MsWord)
+        {
+            byte[] templateBytes = null;
+            if (command.TemplateId.HasValue)
+            {
+                var template = await bookTemplateRepository.GetBookTemplateById(command.LibraryId, command.TemplateId.Value, cancellationToken);
+                if (template?.FileId != null)
+                {
+                    var templateFile = await fileRepository.GetFileById(template.FileId.Value, cancellationToken);
+                    if (templateFile != null)
+                    {
+                        templateBytes = await fileStorage.GetFile(templateFile.FilePath, cancellationToken);
+                    }
+                }
+            }
+
+            return wordDocumentWriter.ConvertMarkdownToWord(chapterTexts.Values, templateBytes);
+        }
+
+        if (outputType == MimeTypes.Epub)
+        {
+            var converter = new MarkdownToEpubConverter();
+            return converter.CreateEpub(
+                book,
+                chapters.Select(x =>
+                    new MarkdownToEpubConverter.Chapter(
+                        x.Title,
+                        chapterTexts.TryGetValue(x.ChapterNumber, out var text) ? text : string.Empty
+                    )).ToList(),
+                $"{book.Title.ToSafeFilename()}.epub",
+                bookImage
+            );
+        }
+
+        if (outputType == MimeTypes.Markdown || outputType == MimeTypes.Text)
+        {
+            return BuildPlainTextOutput(chapters, chapterTexts, outputType == MimeTypes.Markdown);
+        }
+
+        return null;
+    }
+
+    private static string GetFileExtension(string mimeType) => mimeType switch
+    {
+        MimeTypes.MsWord => "docx",
+        MimeTypes.Epub => "epub",
+        MimeTypes.Markdown => "md",
+        MimeTypes.Text => "txt",
+        _ => throw new NotSupportedException($"Mime type '{mimeType}' is not supported.")
+    };
+
     private async Task<FileModel> SaveFileToStorage(BookModel book, byte[] contents, string mimeType, CancellationToken cancellationToken)
     {
-        string fileName = null;
-        switch (mimeType)
-        {
-            case MimeTypes.MsWord:
-                fileName = $"{book.Title.ToSafeFilename()}.docx";
-                break;
-            case MimeTypes.Epub:
-                fileName = $"{book.Title.ToSafeFilename()}.epub";
-                break;
-            default:
-                throw new NotSupportedException($"Mime type '{mimeType}' is not supported.");
-            
-        }
+        var fileName = $"{book.Title.ToSafeFilename()}.{GetFileExtension(mimeType)}";
         var url = await fileStorage.StoreFile($"books/{book.Id}/{fileName}", contents, mimeType, cancellationToken);
         var file = await fileRepository.AddFile(new FileModel
         {
@@ -204,18 +233,40 @@ public class PublishBookRequestHandler(
         return file;
     }
 
-    private async Task UpdateFileInStorage(BookModel book, long fileId, byte[] file, CancellationToken cancellationToken)
+    private async Task UpdateFileInStorage(BookModel book, long fileId, byte[] contents, string mimeType, CancellationToken cancellationToken)
     {
-        var fileName = $"{book.Title.ToSafeFilename()}.docx";
-        var existingDocx = await fileRepository.GetFileById(fileId, cancellationToken);
-        if (existingDocx != null && !string.IsNullOrWhiteSpace(existingDocx.FilePath))
+        var fileName = $"{book.Title.ToSafeFilename()}.{GetFileExtension(mimeType)}";
+        var existingFile = await fileRepository.GetFileById(fileId, cancellationToken);
+        if (existingFile != null && !string.IsNullOrWhiteSpace(existingFile.FilePath))
         {
-            await fileStorage.DeleteFile(existingDocx.FilePath, cancellationToken);
+            await fileStorage.DeleteFile(existingFile.FilePath, cancellationToken);
         }
 
-        existingDocx.FilePath = await fileStorage.StoreFile($"books/{book.Id}/{fileName}", file, MimeTypes.MsWord, cancellationToken);
+        existingFile.FilePath = await fileStorage.StoreFile($"books/{book.Id}/{fileName}", contents, mimeType, cancellationToken);
+        existingFile.MimeType = mimeType;
+        existingFile.FileName = fileName;
 
-        await fileRepository.UpdateFile(existingDocx, cancellationToken);
+        await fileRepository.UpdateFile(existingFile, cancellationToken);
+    }
+
+    // Plain Text/Markdown publish output -- one chapter per section, in book order.
+    private static byte[] BuildPlainTextOutput(IEnumerable<ChapterModel> chapters, Dictionary<int, string> chapterTexts, bool markdown)
+    {
+        var builder = new StringBuilder();
+        foreach (var chapter in chapters)
+        {
+            if (!chapterTexts.TryGetValue(chapter.ChapterNumber, out var text))
+            {
+                continue;
+            }
+
+            builder.AppendLine(markdown ? $"# {chapter.Title}" : chapter.Title);
+            builder.AppendLine();
+            builder.AppendLine(text);
+            builder.AppendLine();
+        }
+
+        return Encoding.UTF8.GetBytes(builder.ToString().Trim());
     }
 
     // Likhari's markdown representation of a page-break block (see

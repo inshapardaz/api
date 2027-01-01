@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Inshapardaz.Domain.Models;
 using Microsoft.AspNetCore.TestHost;
 using Inshapardaz.Api.Tests.Framework.Asserts;
-using MailKit.Net.Smtp;
 using Microsoft.Extensions.Configuration;
 using Inshapardaz.Domain.Adapters.Configuration;
 using Inshapardaz.Domain.Adapters;
@@ -135,7 +134,7 @@ namespace Inshapardaz.Api.Tests
 
             if (services.Any(x => x.ServiceType == typeof(ISmtpClient)))
             {
-                services.Remove(new ServiceDescriptor(typeof(ISmtpClient), typeof(SmtpClient), ServiceLifetime.Transient));
+                services.Remove(new ServiceDescriptor(typeof(ISmtpClient), typeof(SmtpClientAdapter), ServiceLifetime.Transient));
             }
             services.AddSingleton<ISmtpClient>(new FakeSmtpClient());
             services.AddTransient<FakeSmtpClient>(sp => sp.GetService<ISmtpClient>() as FakeSmtpClient);

@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using Google.Cloud.Vision.V1;
 using Inshapardaz.Domain.Adapters;
+using OcrDomainException = Inshapardaz.Domain.Exception.OcrException;
 
 namespace Inshapardaz.Adapter.Ocr.Google;
 
@@ -8,15 +9,30 @@ public class GoogleOcr : IProvideOcr
 {
     public async Task<string> PerformOcr(byte[] imageData, string apiKey, CancellationToken cancellationToken)
     {
-        var image = Image.FromBytes(imageData);
-        var client = CreateClient(apiKey);
-        var response = await client.DetectDocumentTextAsync(image);
-        if (response == null || response.Text == null)
+        try
         {
-            return null;
-        }
+            var image = Image.FromBytes(imageData);
+            var client = CreateClient(apiKey);
+            var response = await client.DetectDocumentTextAsync(image);
+            if (response == null || response.Text == null)
+            {
+                return null;
+            }
 
-        return BuildText(response);
+            return BuildText(response);
+        }
+        catch (OcrDomainException)
+        {
+            throw;
+        }
+        catch (System.Exception ex)
+        {
+            // Covers both client-build failures (e.g. malformed credential JSON) and
+            // call failures (e.g. the credentials are well-formed but rejected by Google) --
+            // both are OCR provider failures, always a 500, never something the caller's
+            // request body can fix.
+            throw new OcrDomainException("OCR request failed.", ex);
+        }
     }
 
     // Reconstructs text from Vision's structured annotation instead of the

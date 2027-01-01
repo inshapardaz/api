@@ -95,4 +95,8 @@ public static class RelTypes
     public const string Parent = "parent";
     public const string Tree = "tree";
     public const string SetCategories = "set-categories";
+    public const string Templates = "templates";
+    public const string Template = "template";
+    public const string CreateTemplate = "create-template";
+    public const string FileUpload = "file-upload";
 }

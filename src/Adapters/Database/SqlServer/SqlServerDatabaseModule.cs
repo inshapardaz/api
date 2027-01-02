@@ -16,6 +16,7 @@ public static class SqlServerDatabaseModule
             .AddTransient<BookPageRepository>()
             .AddTransient<BookRepository>()
             .AddTransient<BookShelfRepository>()
+            .AddTransient<BookTemplateRepository>()
             .AddTransient<CategoryRepository>()
             .AddTransient<ChapterRepository>()
             .AddTransient<IssueArticleRepository>()

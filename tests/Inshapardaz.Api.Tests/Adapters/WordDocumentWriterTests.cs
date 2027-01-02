@@ -55,6 +55,18 @@ public class WordDocumentWriterTests
     }
 
     [Test]
+    public void ShouldConvertDotxTemplatePackageTypeToDocument()
+    {
+        var template = BuildTemplate(WordprocessingDocumentType.Template);
+
+        var result = _writer.ConvertMarkdownToWord(Chapters, template);
+
+        using var stream = new MemoryStream(result);
+        using var doc = WordprocessingDocument.Open(stream, false);
+        doc.DocumentType.Should().Be(WordprocessingDocumentType.Document);
+    }
+
+    [Test]
     public void ShouldApplyTemplatesCustomHeadingStyleToChapterHeadings()
     {
         var template = BuildTemplate();
@@ -81,10 +93,10 @@ public class WordDocumentWriterTests
     // style with the exact structure Word uses (basedOn/next/link/qFormat/pPr/rPr), just with
     // a custom colour standing in for whatever an admin tweaked, plus sample placeholder body
     // content and a trailing SectionProperties -- the shape ConvertMarkdownToWord must handle.
-    private static byte[] BuildTemplate()
+    private static byte[] BuildTemplate(WordprocessingDocumentType documentType = WordprocessingDocumentType.Document)
     {
         using var stream = new MemoryStream();
-        using (var doc = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
+        using (var doc = WordprocessingDocument.Create(stream, documentType))
         {
             var mainPart = doc.AddMainDocumentPart();
             mainPart.Document = new Document();

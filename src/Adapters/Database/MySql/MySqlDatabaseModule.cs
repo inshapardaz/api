@@ -16,6 +16,7 @@ public static class MySqlDatabaseModule
             .AddTransient<BookPageRepository>()
             .AddTransient<BookRepository>()
             .AddTransient<BookShelfRepository>()
+            .AddTransient<BookTemplateRepository>()
             .AddTransient<CategoryRepository>()
             .AddTransient<ChapterRepository>()
             .AddTransient<IssueArticleRepository>()

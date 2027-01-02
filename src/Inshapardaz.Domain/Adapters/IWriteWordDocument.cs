@@ -35,6 +35,17 @@ public class WordDocumentWriter(ILogger<WordDocumentWriter> logger) : IWriteWord
 
                 if (templateBytes != null)
                 {
+                    // A template (.dotx/.dot) opens as WordprocessingDocumentType.Template/
+                    // MacroEnabledTemplate, whose [Content_Types].xml still marks the main
+                    // part as a template. Saved as-is and served with a .docx extension,
+                    // Word sees the mismatch and reports the file as corrupt/invalid, so the
+                    // package type must be converted to a plain Document regardless of what
+                    // the uploaded template's own type was.
+                    if (doc.DocumentType != WordprocessingDocumentType.Document)
+                    {
+                        doc.ChangeDocumentType(WordprocessingDocumentType.Document);
+                    }
+
                     mainPart = doc.MainDocumentPart;
                     body = mainPart.Document.Body;
 

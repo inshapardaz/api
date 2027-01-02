@@ -312,6 +312,19 @@ public class AccountRepository(SqlServerConnectionProvider connectionProvider) :
         }
     }
 
+    public async Task<int> CountLibraryAdmins(int libraryId, CancellationToken cancellationToken = default)
+    {
+        using (var connection = connectionProvider.GetConnection())
+        {
+            var sql = @"SELECT COUNT(*)
+                            FROM AccountLibrary al
+                            WHERE al.LibraryId = @LibraryId AND al.Role = @Role";
+            var command = new CommandDefinition(sql, new { LibraryId = libraryId, Role = Role.LibraryAdmin }, cancellationToken: cancellationToken);
+
+            return await connection.QuerySingleAsync<int>(command);
+        }
+    }
+
     public async Task<AccountModel> GetAccountById(int accountId, CancellationToken cancellationToken)
     {
         using (var connection = connectionProvider.GetConnection())

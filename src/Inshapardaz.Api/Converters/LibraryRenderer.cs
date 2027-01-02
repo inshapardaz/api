@@ -296,6 +296,22 @@ public class LibraryRenderer(IRenderLink linkRenderer, IUserHelper userHelper, I
                 Rel = RelTypes.AddUser,
                 Parameters = new { libraryId = model.Id }
             }));
+
+            links.Add(linkRenderer.Render(new Link
+            {
+                ActionName = nameof(BookTemplateController.GetBookTemplates),
+                Method = HttpMethod.Get,
+                Rel = RelTypes.Templates,
+                Parameters = new { libraryId = model.Id }
+            }));
+
+            links.Add(linkRenderer.Render(new Link
+            {
+                ActionName = nameof(BookTemplateController.CreateBookTemplate),
+                Method = HttpMethod.Post,
+                Rel = RelTypes.CreateTemplate,
+                Parameters = new { libraryId = model.Id }
+            }));
         }
 
         if (userHelper.IsAdmin)

@@ -77,6 +77,13 @@ public class ErrorHandlerMiddleware(RequestDelegate next, ILogger<ErrorHandlerMi
                     response.StatusCode = (int)HttpStatusCode.NotImplemented;
                     clientMessage = error.Message;
                     break;
+                case OcrException:
+                    // The underlying Google exception (e.g. malformed credential JSON) is logged
+                    // for diagnosis but never forwarded -- it can contain provider-internal detail.
+                    logger.LogError(error, "OCR request failed");
+                    response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    clientMessage = error.Message;
+                    break;
                 default:
                     logger.LogError(error, "Unhandled error processing request");
                     response.StatusCode = (int)HttpStatusCode.InternalServerError;

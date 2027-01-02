@@ -27,6 +27,8 @@ public interface IAccountRepository
 
     Task<Role> GetUserRole(int accountId, int libraryId, CancellationToken cancellationToken = default);
 
+    Task<int> CountLibraryAdmins(int libraryId, CancellationToken cancellationToken = default);
+
     Task<AccountModel> GetAccountById(int accountId, CancellationToken cancellationToken);
 
     Task<AccountModel> GetLibraryAccountById(int libraryId, int accountId, CancellationToken cancellationToken);

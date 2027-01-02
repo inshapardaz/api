@@ -45,6 +45,7 @@ namespace Inshapardaz.Database.Migrations
         public const string Dictionaries = "Dictionaries";
         public const string DictionaryArticles = "DictionaryArticles";
         public const string TransliterationEntries = "TransliterationEntries";
+        public const string BookTemplate = "BookTemplate";
 
     }
 

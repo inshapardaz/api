@@ -87,6 +87,9 @@ public static class DatabaseFactory
     public static ISeriesRepository GetSeriesRepository(IServiceProvider provider) =>
                 GetRepository<ISeriesRepository, SqlServerRepoisotires.Library.SeriesRepository, MySqlRepositories.Library.SeriesRepository>(provider);
 
+    public static IBookTemplateRepository GetBookTemplateRepository(IServiceProvider provider) =>
+                GetRepository<IBookTemplateRepository, SqlServerRepoisotires.Library.BookTemplateRepository, MySqlRepositories.Library.BookTemplateRepository>(provider);
+
     private static Settings GetSettings(IServiceProvider provider) => provider.GetRequiredService<IOptions<Settings>>().Value;
     private static LibraryConfiguration GetLibraryConfiguration(IServiceProvider provider) => provider.GetRequiredService<LibraryConfiguration>();
 

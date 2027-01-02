@@ -76,4 +76,9 @@ public static class FilePathHelper
     public static string GetIssueArticleContentFileName(string language) => $"article-{language}.md";
 
     public static string GetIssueArticleContentPath(int periodicalId, int volumeNumber, int issueNumber, long articleId, string fileName) => $"periodicals/{periodicalId}/volumes/{volumeNumber}/issues/{issueNumber}/articles/{articleId}/{fileName}";
+
+    // Book template
+    public static string GetBookTemplateFileName(string fileName) => $"template{Path.GetExtension(fileName)}";
+
+    public static string GetBookTemplatePath(int libraryId, int templateId, string fileName) => $"libraries/{libraryId}/templates/{templateId}/{fileName}";
 }

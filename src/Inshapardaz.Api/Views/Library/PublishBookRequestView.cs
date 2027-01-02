@@ -10,4 +10,6 @@ public class PublishBookRequestView(string outputType)
     public bool OnlyPublishFile { get; set; }
 
     public bool ConfirmOverwrite { get; set; }
+
+    public int? TemplateId { get; set; }
 }

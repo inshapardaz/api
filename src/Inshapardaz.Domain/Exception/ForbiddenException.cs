@@ -2,4 +2,12 @@
 
 public class ForbiddenException : System.Exception
 {
+    public ForbiddenException()
+    {
+    }
+
+    public ForbiddenException(string message)
+        : base(message)
+    {
+    }
 }
